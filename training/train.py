@@ -1,10 +1,14 @@
 import pickle
+from pathlib import Path
 import pandas as pd
 from sklearn.svm import SVC
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score, classification_report
 
-def train_classifier(csv_path="custom_asl_landmarks.csv", model_output="asl_model.p"):
+HERE = Path(__file__).resolve().parent
+
+def train_classifier(csv_path=str(HERE / "custom_asl_landmarks.csv"),
+                     model_output=str(HERE.parent / "asl_model.p")):
     print(f"Loading normalized landmark data from {csv_path}...")
     try:
         df = pd.read_csv(csv_path)
@@ -13,7 +17,7 @@ def train_classifier(csv_path="custom_asl_landmarks.csv", model_output="asl_mode
         return
 
     # Separate target labels and coordinate features
-    X = df.drop(columns=['label'])
+    X = df.drop(columns=['label']).to_numpy()
     y = df['label']
 
     print(f"Dataset shape: {X.shape[0]} samples, {X.shape[1]} features per hand.")

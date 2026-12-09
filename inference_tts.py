@@ -6,7 +6,9 @@ import cv2
 import mediapipe as mp
 import numpy as np
 import pyttsx3
-import pythoncom
+import sys
+if sys.platform == 'win32':
+    import pythoncom
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
@@ -25,21 +27,29 @@ def tts_worker():
         if text is None:
             break
         try:
-            pythoncom.CoInitialize()
+            if sys.platform == 'win32':
+                pythoncom.CoInitialize()
             engine = pyttsx3.init()
             engine.setProperty('rate', 100)
             engine.setProperty('volume', 1.0)
 
             # Set voice to Microsoft Mark if available
             voices = engine.getProperty('voices')
-            if len(voices) > 3:
-                engine.setProperty('voice', voices[4].id)
+            if sys.platform == 'win32':
+                if len(voices) > 4:
+                    engine.setProperty('voice', voices[4].id)
+            else:
+                for v in voices:
+                    if 'en-us' in str(v.id).lower() or 'english' in str(v.name).lower():
+                        engine.setProperty('voice', v.id)
+                        break
 
             engine.say(text)
             engine.runAndWait()
 
             del engine
-            pythoncom.CoUninitialize()
+            if sys.platform == 'win32':
+                pythoncom.CoUninitialize()
         except Exception as e:
             print(f"TTS playback error: {e}")
         finally:
@@ -333,7 +343,7 @@ def run_translation_system(model_path="asl_model.p", task_path="hand_landmarker.
         result_callback=print_result_callback
     )
 
-    cap = cv2.VideoCapture(1)
+    cap = cv2.VideoCapture(0)
     if not cap.isOpened():
         print("Error: Could not access laptop webcam.")
         return

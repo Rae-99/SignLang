@@ -1,2 +1,4 @@
 Not_Useful/
 __pycache__/
+.venv/
+*.bak
