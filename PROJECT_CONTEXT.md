@@ -2,6 +2,7 @@
 
 Hand this file to any AI assistant or developer to bring them up to speed.
 Last verified: 2026-12-10, Fedora 44, x86_64, glibc 2.43.
+**Read section 13 first: it has the current state and exact next steps.**
 
 Status labels used below: **VERIFIED** = confirmed on the author's machine,
 **READ FROM CODE** = seen in the source but not run separately,
@@ -74,7 +75,7 @@ instead: `uv venv --python 3.12 .venv`.
 | `training/collect_data.py` | Records landmarks per letter into the CSV (200 frames per class, press R to record). | Training only |
 | `training/fix_character.py` | Re-records ONE letter and replaces its rows in the CSV (edit `TARGET_LETTER` in the file). | Training only |
 | `training/custom_asl_landmarks.csv` | Training data: 5,000 rows, `label` + 63 features. | Training only |
-| `archive/` (`inference.py`, `temp.py`, `tempCodeRunnerFile.py`, old backups) | Old/duplicate code, mostly commented out. | No |
+| `archive/` (`inference.py`, `temp.py`, `tempCodeRunnerFile.py`, `inference_tts.orig`, old backups, `diagnostics/`) | Old/duplicate code, backups, and the one-off environment report and code dump. `archive/diagnostics/` is git-ignored and can be deleted. | No |
 
 `inference_tts.py` is the entry point: `python inference_tts.py`.
 
@@ -155,7 +156,7 @@ All applied to `inference_tts.py` only:
 | 8 | `train.py`, `collect_data.py`, `fix_character.py` use relative paths (CSV, model, `.task`), so they only work when run from the folder holding those files. | training scripts | Medium (matters once files move) |
 | 9 | HUD hint says `'space' = speak word` but space is a *sign*, not a key. | `draw_hud` | Cosmetic |
 | 10 | `README.md` is UTF-16 encoded and contains a Windows path. Rewrite. | `README.md` | Low |
-| 11 | Model and `.task` are loaded by relative path; must run from project root. Needs a `resource_path()` helper before PyInstaller. | `inference_tts.py`, `app_streamlit.py` | High for build |
+| 11 | Model and `.task` are loaded by relative path; must run from project root. `resource_path()` patch is drafted (section 13) but **NOT applied yet**; apply it right before the PyInstaller build. | `inference_tts.py`, `app_streamlit.py` | High for build |
 | 12 | Importing `inference_tts` starts the TTS thread at import time (side effect). | `inference_tts.py` | Low |
 | 13 | After each spoken item the console prints a harmless `pyttsx3 ... ReferenceError: weakly-referenced object no longer exists` (likely from `del engine` right after `runAndWait()`). Speech still works. | `tts_worker` | Cosmetic |
 | 14 | `collect_data.py` opens the CSV in write mode, so running it **erases the whole dataset**. Back up the CSV first. | `training/collect_data.py` | High if run by accident |
@@ -223,7 +224,80 @@ v4l2-ctl --list-devices                  # list cameras
 
 ## 12. Prompt to give a new AI assistant
 
-> Read PROJECT_CONTEXT.md first. It describes my ASL fingerspelling project
-> (OpenCV + MediaPipe Tasks + scikit-learn SVC) running on Fedora. Treat items
-> marked VERIFIED as true and PLANNED/UNTESTED as unproven. Before changing
-> code, ask me for the specific files you need. Do not assume Windows.
+> Read PROJECT_CONTEXT.md first, especially section 13. It describes my ASL
+> fingerspelling project (OpenCV + MediaPipe Tasks + scikit-learn SVC) running
+> on Fedora. Treat items marked VERIFIED as true and PLANNED/UNTESTED as
+> unproven. Do not assume Windows. Give me ONE small step at a time (I find long
+> multi-part command blocks too complicated), wait for my output before the next
+> step, and keep every file you create inside the project folder, never in my
+> home directory. Before changing code, ask me for the specific files you need.
+
+---
+
+## 13. Current state and next steps (handover)
+
+### Done so far (all VERIFIED on the author's machine)
+- Environment: `.venv` on Python 3.14.10 with the versions in section 2.
+- `inference_tts.py` runs on Fedora: camera, hand tracking, letter recognition,
+  and speech all worked (sections 6 and 7).
+- Model retrained with scikit-learn 1.10.0, 99.80% test accuracy (optimistic,
+  see section 5). `training/train.py` patched to use paths relative to itself
+  and to train on a numpy array (removes the per-frame "feature names" warning).
+- Folders reorganized into `training/` and `archive/`.
+- New `requirements.txt` and this file added to the project root.
+- Git: one local commit `0724552` on branch `master`
+  ("Linux port: ..."). GitHub's `origin/main` is still at `0cf62b7`.
+  **Nothing has been pushed.** Local `master` vs remote `main` needs sorting
+  before the first push (for example `git branch -M main`, then push).
+
+### Not done yet / pending
+1. **Move the diagnostic files into the project** (they were wrongly written to
+   the home folder by earlier commands):
+   ```bash
+   cd ~/Desktop/Padhai/Projects/SignLang-main
+   mkdir -p archive/diagnostics
+   mv ~/signlang_report.txt ~/signlang_code_dump.txt archive/diagnostics/
+   echo 'archive/diagnostics/' >> .gitignore
+   ```
+   Check whether this was run; commit `.gitignore` afterwards.
+2. **UI revamp of the OpenCV HUD** (`draw_hud` / `draw_title_bar` in
+   `inference_tts.py`): keep all working features and add non-functional
+   "Coming soon" roadmap buttons. Suggested buttons: Words & Phrases,
+   Speech-to-Text, Autocomplete, Learner Mode, Mobile App. The author has not
+   yet confirmed the list (said nothing yet; default is to use these).
+   Buttons need mouse handling via `cv2.setMouseCallback`; the HUD is drawn
+   directly with OpenCV, so no new UI library is needed.
+3. **`resource_path()`** (skipped as optional until build time). Patch to apply
+   to `inference_tts.py`, replacing the `run_translation_system` definition line:
+   ```python
+   import os
+
+   def resource_path(name):
+       base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+       return os.path.join(base, name)
+
+   def run_translation_system(model_path=resource_path("asl_model.p"),
+                              task_path=resource_path("hand_landmarker.task")):
+   ```
+   Test by running `python /full/path/inference_tts.py` from another directory.
+4. **PyInstaller `--onedir` build**: `pip install pyinstaller`, then build with
+   `--add-data` for `asl_model.p` and `hand_landmarker.task` and
+   `--collect-all mediapipe`. Exact command not yet written or tested.
+   Decide the target distro first (glibc risk, section 8) and remember
+   `espeak-ng` must be installed on the target.
+5. **Test the build on a second Linux machine.**
+6. **Rewrite `README.md`** (currently UTF-16 with a Windows path) and push to GitHub.
+7. **Measure real-world accuracy** with an independent recording session.
+8. Optional cleanups: shared `normalize_landmarks` module; fix Streamlit camera
+   backends and snapshot y-scaling bug; fix `collect_data.py`/`fix_character.py`
+   paths and `fix_character.py` camera index (still `VideoCapture(1)`);
+   silence the pyttsx3 `ReferenceError` console noise.
+
+### Working style the author prefers
+- Short, one-step-at-a-time instructions with a clear "what you should see"
+  check, then wait for the output before continuing.
+- Edit files with small patch scripts that `assert` the old text exists, so a
+  mismatch changes nothing.
+- Linux only. All created files go inside the project folder.
+- The author is on a Wayland GNOME session; the app works as is (Qt prints a
+  harmless XDG_SESSION_TYPE notice).
