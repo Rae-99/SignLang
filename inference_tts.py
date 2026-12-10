@@ -327,7 +327,14 @@ def draw_title_bar(frame, w):
 # =============================================================================
 # 6. MAIN LOOP  (all detection / debouncing / TTS logic unchanged)
 # =============================================================================
-def run_translation_system(model_path="asl_model.p", task_path="hand_landmarker.task"):
+import os
+
+def resource_path(name):
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, name)
+
+def run_translation_system(model_path=resource_path("asl_model.p"),
+                           task_path=resource_path("hand_landmarker.task")):
     global latest_result
 
     with open(model_path, 'rb') as f:
