@@ -2,3 +2,10 @@
 headless = true
 enableCORS = false
 enableXsrfProtection = false
+
+[theme]
+base = "light"
+primaryColor = "#151618"
+backgroundColor = "#EAECEF"
+secondaryBackgroundColor = "#F4F5F7"
+textColor = "#151618"
